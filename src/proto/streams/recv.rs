@@ -1100,6 +1100,14 @@ impl Recv {
         B: Buf,
     {
         if let Some(incr) = self.flow.unclaimed_capacity() {
+            let window_size = self.flow.window_size() as isize;
+            let available: isize = self.flow.available().into();
+            let unclaimed = (available - window_size).max(0);
+            let threshold = window_size / 2;
+            eprintln!(
+                "h2-window-update scope=connection stream=0 phase=before-send delta={} window_size={} available={} unclaimed={} threshold={}",
+                incr, window_size, available, unclaimed, threshold
+            );
             let frame = frame::WindowUpdate::new(StreamId::zero(), incr);
 
             // Ensure the codec has capacity
@@ -1113,6 +1121,14 @@ impl Recv {
             self.flow
                 .inc_window(incr)
                 .expect("unexpected flow control state");
+                let window_size = self.flow.window_size() as isize;
+                let available: isize = self.flow.available().into();
+                let unclaimed = (available - window_size).max(0);
+                let threshold = window_size / 2;
+                eprintln!(
+                    "h2-window-update scope=connection stream=0 phase=after-apply delta={} window_size={} available={} unclaimed={} threshold={}",
+                    incr, window_size, available, unclaimed, threshold
+                );
         }
 
         Poll::Ready(Ok(()))
@@ -1156,6 +1172,19 @@ impl Recv {
 
                 // TODO: de-dup
                 if let Some(incr) = stream.recv_flow.unclaimed_capacity() {
+                    let window_size = stream.recv_flow.window_size() as isize;
+                    let available: isize = stream.recv_flow.available().into();
+                    let unclaimed = (available - window_size).max(0);
+                    let threshold = window_size / 2;
+                    eprintln!(
+                        "h2-window-update scope=stream stream={} phase=before-send delta={} window_size={} available={} unclaimed={} threshold={}",
+                        u32::from(stream.id),
+                        incr,
+                        window_size,
+                        available,
+                        unclaimed,
+                        threshold
+                    );
                     // Create the WINDOW_UPDATE frame
                     let frame = frame::WindowUpdate::new(stream.id, incr);
 
@@ -1168,6 +1197,19 @@ impl Recv {
                         .recv_flow
                         .inc_window(incr)
                         .expect("unexpected flow control state");
+                    let window_size = stream.recv_flow.window_size() as isize;
+                    let available: isize = stream.recv_flow.available().into();
+                    let unclaimed = (available - window_size).max(0);
+                    let threshold = window_size / 2;
+                    eprintln!(
+                        "h2-window-update scope=stream stream={} phase=after-apply delta={} window_size={} available={} unclaimed={} threshold={}",
+                        u32::from(stream.id),
+                        incr,
+                        window_size,
+                        available,
+                        unclaimed,
+                        threshold
+                    );
                 }
             })
         }
